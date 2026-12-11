@@ -27,7 +27,7 @@ script = [
     ("ret", "REP", "MW", "5: vector<Dose>"),
     ("msg", "MW", "TR", "6: balloon(текст)"),
     ("create", "MW", "RD", "7: ReminderDialog(doses)"),
-    ("msg", "MW", "RD", "8: run()"),
+    ("msg", "MW", "RD", "8: show(hwnd)"),
     ("msg", "RD", "A", "9: окно «Время приёма»"),
     ("msg", "A", "RD", "10: «Принято (все)»"),
     ("ret", "RD", "MW", "11: Result::Taken"),

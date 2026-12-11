@@ -205,7 +205,7 @@ PillTrack — однопользовательское приложение дл
 
 - **Title**: Взаимодействие объектов при напоминании
 - **Viewpoint**: Взаимодействие
-- **Representation**: рисунок `diagrams/sequence-reminder.png`. По сообщению `WM_TIMER` главное окно запрашивает у `PillRepository` наступившие дозы, показывает уведомление через `TrayIcon` и окно `ReminderDialog`. После ответа «Принято (все)» для каждой дозы вызывается `markTaken()`, модель уведомляет окно `onDataChanged()`, затем данные записываются `FileStorage::save()`.
+- **Representation**: рисунок `diagrams/sequence-reminder.png`. По сообщению `WM_TIMER` главное окно запрашивает у `PillRepository` наступившие дозы, показывает уведомление через `TrayIcon` и окно `ReminderDialog::show()`. После ответа «Принято (все)» для каждой дозы вызывается `markTaken()`, модель уведомляет окно `onDataChanged()`, затем данные записываются `FileStorage::save()`.
 - **More Information**: ADR-0003, ADR-0006; REQ-FUNC-005, REQ-FUNC-007, REQ-PERF-003.
 
 ![Последовательность](diagrams/sequence-reminder.png)
