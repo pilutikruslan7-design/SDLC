@@ -48,3 +48,6 @@ desktop.ini
 
 # ===== Логи =====
 *.log
+
+# ===== Сборка PillTrack =====
+project/PillTrack/build/
