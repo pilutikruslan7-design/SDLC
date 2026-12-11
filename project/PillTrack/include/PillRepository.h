@@ -18,6 +18,7 @@ struct Settings {
     bool autostart = false;       // запуск вместе с Windows (REQ-FUNC-017)
     bool largeFont = false;       // крупный шрифт (REQ-FUNC-024)
     int currentProfile = 1;
+    long long lastSeen = 0;       // время последней работы приложения (REQ-FUNC-021)
 };
 
 class PillRepository {
@@ -69,6 +70,12 @@ public:
     bool addIntake(int courseId, int amount, const DateTime& when);
     // Автоматическая отметка просроченных доз всех профилей; возвращает число отметок.
     int applyAutoSkip(const DateTime& now);
+    // Дозы всех профилей, о которых пора напомнить: время наступило или истекла отсрочка (REQ-FUNC-005).
+    std::vector<Dose> dueDoses(const DateTime& now) const;
+    void setLastSeen(long long stamp) { settings_.lastSeen = stamp; }
+    // Соблюдение курса профиля за период: принятые и плановые дозы, время которых уже наступило (REQ-FUNC-004).
+    void adherence(int profileId, const Date& from, const Date& to, const DateTime& now, int& taken,
+                   int& planned) const;
     // Дозы за последние сутки, о которых не было напоминания (REQ-FUNC-021).
     std::vector<Dose> missedSince(const DateTime& from, const DateTime& now) const;
 

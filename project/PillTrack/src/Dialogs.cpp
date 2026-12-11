@@ -11,7 +11,9 @@ enum {
     IDC_OK = 1, IDC_CANCEL = 2,
     IDC_NAME = 100, IDC_FORM, IDC_DOSAGE, IDC_SCHEME, IDC_AMOUNT, IDC_INSTR, IDC_EVERYN, IDC_START,
     IDC_DURATION, IDC_STOCK, IDC_BUYAHEAD, IDC_NOTE, IDC_HINT,
-    IDC_DAY = 140, IDC_TIME = 150, IDC_PAUSE_DATE = 170, IDC_PAUSE_OPEN, IDC_LIST = 180, IDC_QTY, IDC_WHEN
+    IDC_DAY = 140, IDC_TIME = 150, IDC_PAUSE_DATE = 170, IDC_PAUSE_OPEN, IDC_LIST = 180, IDC_QTY, IDC_WHEN,
+    IDC_R_TAKE = 200, IDC_R_SNOOZE, IDC_R_SKIP, IDC_R_LATER, IDC_R_BOX,
+    IDC_P_LIST = 220, IDC_P_NAME, IDC_P_ADD, IDC_P_RENAME, IDC_P_DEL, IDC_P_COUNT
 };
 
 void fillCombo(HWND c, std::initializer_list<std::wstring> items, int sel) {
@@ -289,6 +291,165 @@ void IntakeDialog::onCommand(int id, int) {
         courseId_ = courses_[sel].first;
         amount_ = q;
         when_.minutes = m;
+        close(true);
+    } else if (id == IDC_CANCEL || id == IDCANCEL) {
+        close(false);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ReminderDialog
+
+ReminderDialog::Result ReminderDialog::show(HWND owner) {
+    run(owner, L"PillTrack — напоминание", 480, 290 + 26 * static_cast<int>(doses_.size()));
+    return result_;
+}
+
+void ReminderDialog::onCreate() {
+    HWND h = hwnd_;
+    const Dose& first = doses_.front();
+    HWND t = Theme::label(h, (L"Время приёма " + TimeOfDay::format(first.plannedMinutes)).c_str(), px(20), px(14),
+                          px(440), px(32));
+    SendMessageW(t, WM_SETFONT, reinterpret_cast<WPARAM>(Theme::titleFont()), TRUE);
+    Theme::label(h, (L"Профиль: " + profile_).c_str(), px(20), px(52), px(440), px(24));
+    int y = px(82);
+    for (const Dose& d : doses_) {
+        std::wstring line = L"\u2022 " + d.medicine->title() + L" — " + Quantity::toText(d.amount) + L" " +
+                            unitName(d.medicine->form) + L", " + instructionName(d.course->instruction);
+        HWND l = Theme::label(h, line.c_str(), px(20), y, px(440), px(24));
+        SendMessageW(l, WM_SETFONT, reinterpret_cast<WPARAM>(Theme::boldFont()), TRUE);
+        y += px(26);
+    }
+    DateTime autoAt = first.planned().addMinutes(autoSkip_);
+    Theme::label(h, (L"Без отметки дозы будут считаться пропущенными в " + TimeOfDay::format(autoAt.minutes)).c_str(),
+                 px(20), y + px(4), px(440), px(24));
+    y += px(40);
+    Theme::button(h, doses_.size() > 1 ? L"\u2713 Принято (все)" : L"\u2713 Принято", IDC_R_TAKE, px(20), y, px(440),
+                  px(40), Theme::ButtonKind::Primary);
+    y += px(52);
+    Theme::label(h, L"Отложить на", px(20), y + px(6), px(100), px(24));
+    snoozeBox_ = Theme::combo(h, IDC_R_BOX, px(120), y + px(2), px(110), px(200));
+    for (const wchar_t* s : {L"10 мин", L"30 мин", L"60 мин"})
+        SendMessageW(snoozeBox_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s));
+    SendMessageW(snoozeBox_, CB_SETCURSEL, 0, 0);
+    Theme::button(h, L"Отложить", IDC_R_SNOOZE, px(240), y, px(220), px(34));
+    y += px(46);
+    Theme::button(h, L"Пропустить", IDC_R_SKIP, px(20), y, px(210), px(34));
+    Theme::button(h, L"Напомнить позже", IDC_R_LATER, px(240), y, px(220), px(34));
+    MessageBeep(MB_ICONASTERISK);
+}
+
+void ReminderDialog::onCommand(int id, int) {
+    static const int minutes[] = {10, 30, 60};
+    switch (id) {
+        case IDC_R_TAKE: result_ = Result::Taken; close(true); break;
+        case IDC_R_SNOOZE: {
+            int i = comboIndex(snoozeBox_);
+            snooze_ = minutes[i < 0 ? 0 : i];
+            result_ = Result::Snooze;
+            close(true);
+            break;
+        }
+        case IDC_R_SKIP: result_ = Result::Skip; close(true); break;
+        case IDC_R_LATER:
+        case IDCANCEL: result_ = Result::Later; close(false); break;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ProfilesDialog
+
+void ProfilesDialog::show(HWND owner) { run(owner, L"PillTrack — профили", 460, 330); }
+
+void ProfilesDialog::onCreate() {
+    HWND h = hwnd_;
+    Theme::label(h, L"Профили (не более 5): каждый со своими препаратами и журналом", px(20), px(14), px(420), px(22));
+    list_ = CreateWindowExW(WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY,
+                            px(20), px(42), px(250), px(170), h,
+                            reinterpret_cast<HMENU>(static_cast<INT_PTR>(IDC_P_LIST)), nullptr, nullptr);
+    SendMessageW(list_, WM_SETFONT, reinterpret_cast<WPARAM>(Theme::uiFont()), TRUE);
+    Theme::label(h, L"Имя профиля", px(285), px(42), px(155), px(22));
+    name_ = Theme::edit(h, IDC_P_NAME, px(285), px(66), px(155), px(28));
+    Theme::button(h, L"Добавить", IDC_P_ADD, px(285), px(104), px(155), px(32), Theme::ButtonKind::Primary);
+    Theme::button(h, L"Переименовать", IDC_P_RENAME, px(285), px(142), px(155), px(32));
+    Theme::button(h, L"Удалить", IDC_P_DEL, px(285), px(180), px(155), px(32));
+    count_ = Theme::label(h, L"", px(20), px(222), px(420), px(22), IDC_P_COUNT);
+    Theme::button(h, L"Закрыть", IDC_CANCEL, px(300), px(276), px(140), px(36));
+    refresh();
+}
+
+void ProfilesDialog::refresh() {
+    SendMessageW(list_, LB_RESETCONTENT, 0, 0);
+    for (const Profile& p : repo_.profiles()) {
+        int n = 0;
+        for (const Medicine& m : repo_.medicines()) if (m.profileId == p.id) ++n;
+        std::wstring s = p.name + L"  (" + std::to_wstring(n) + L" преп.)";
+        SendMessageW(list_, LB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s.c_str()));
+    }
+    Theme::setText(count_, L"Профилей: " + std::to_wstring(repo_.profiles().size()) + L" из " +
+                               std::to_wstring(PillRepository::kMaxProfiles));
+}
+
+int ProfilesDialog::selectedId() const {
+    int i = static_cast<int>(SendMessageW(list_, LB_GETCURSEL, 0, 0));
+    return (i >= 0 && i < static_cast<int>(repo_.profiles().size())) ? repo_.profiles()[i].id : 0;
+}
+
+void ProfilesDialog::onCommand(int id, int code) {
+    std::wstring name = Validator::trim(Theme::getText(name_));
+    if (id == IDC_P_LIST && code == LBN_SELCHANGE) {
+        if (const Profile* p = repo_.profile(selectedId())) Theme::setText(name_, p->name);
+    } else if (id == IDC_P_ADD) {
+        if (static_cast<int>(repo_.profiles().size()) >= PillRepository::kMaxProfiles) {
+            warn(L"Можно создать не более 5 профилей.");
+        } else if (repo_.addProfile(name) == 0) {
+            warn(L"Укажите уникальное имя профиля длиной от 1 до 30 символов.");
+        } else {
+            Theme::setText(name_, L"");
+            refresh();
+        }
+    } else if (id == IDC_P_RENAME) {
+        int pid = selectedId();
+        if (!pid) warn(L"Выберите профиль в списке.");
+        else if (!repo_.renameProfile(pid, name)) warn(L"Имя профиля — от 1 до 30 символов.");
+        else refresh();
+    } else if (id == IDC_P_DEL) {
+        int pid = selectedId();
+        if (!pid) { warn(L"Выберите профиль в списке."); return; }
+        if (repo_.profiles().size() <= 1) { warn(L"Нельзя удалить единственный профиль."); return; }
+        std::wstring q = L"Удалить профиль «" + repo_.profile(pid)->name +
+                         L"» вместе с его препаратами и журналом приёмов? Действие нельзя отменить.";
+        if (MessageBoxW(hwnd_, q.c_str(), L"PillTrack", MB_YESNO | MB_ICONWARNING) == IDYES) {
+            repo_.removeProfile(pid);
+            refresh();
+        }
+    } else if (id == IDC_CANCEL || id == IDCANCEL) {
+        close(true);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RefillDialog
+
+bool RefillDialog::show(HWND owner) { return run(owner, L"PillTrack — пополнение запаса", 420, 210); }
+
+void RefillDialog::onCreate() {
+    Theme::label(hwnd_, (L"Препарат: " + m_.title()).c_str(), px(20), px(16), px(380), px(24));
+    Theme::label(hwnd_, (L"Сейчас в наличии: " + Quantity::toText(m_.stock) + L" " + unitName(m_.form)).c_str(),
+                 px(20), px(44), px(380), px(24));
+    Theme::label(hwnd_, L"Добавить, шт. (шаг 0,25):", px(20), px(84), px(200), px(24));
+    qty_ = Theme::edit(hwnd_, IDC_QTY, px(225), px(80), px(175), px(28));
+    Theme::setText(qty_, L"30");
+    Theme::button(hwnd_, L"Отмена", IDC_CANCEL, px(120), px(150), px(130), px(36));
+    Theme::button(hwnd_, L"Пополнить", IDC_OK, px(265), px(150), px(135), px(36), Theme::ButtonKind::Primary);
+    SetFocus(qty_);
+}
+
+void RefillDialog::onCommand(int id, int) {
+    if (id == IDC_OK || id == IDOK) {
+        int q = Quantity::fromText(Theme::getText(qty_));
+        if (q <= 0 || q > 4000) { warn(L"Количество — от 0,25 до 1000 с шагом 0,25."); SetFocus(qty_); return; }
+        quarters_ = q;
         close(true);
     } else if (id == IDC_CANCEL || id == IDCANCEL) {
         close(false);

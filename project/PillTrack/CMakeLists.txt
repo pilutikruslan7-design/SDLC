@@ -1,6 +1,6 @@
 # CMakeLists.txt — сборка PillTrack (C++17, WinAPI, MinGW-w64 или MSVC).
 cmake_minimum_required(VERSION 3.16)
-project(PillTrack VERSION 0.5.0 LANGUAGES CXX RC)
+project(PillTrack VERSION 0.6.0 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,6 +22,7 @@ add_executable(PillTrack WIN32
     src/Theme.cpp
     src/Dialogs.cpp
     src/MainWindow.cpp
+    src/Platform.cpp
     res/app.rc)
 target_link_libraries(PillTrack PRIVATE pillcore comctl32 gdi32)
 

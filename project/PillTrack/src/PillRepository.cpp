@@ -368,6 +368,32 @@ int PillRepository::applyAutoSkip(const DateTime& now) {
     return n;
 }
 
+void PillRepository::adherence(int profileId, const Date& from, const Date& to, const DateTime& now,
+                               int& taken, int& planned) const {
+    taken = planned = 0;
+    for (Date day = from; day <= to; day = day.addDays(1)) {
+        for (const Dose& d : dosesOn(profileId, day)) {
+            if (d.asNeeded || d.planned().stamp() > now.stamp()) continue;
+            ++planned;
+            if (d.status == DoseStatus::Taken) ++taken;
+        }
+    }
+}
+
+std::vector<Dose> PillRepository::dueDoses(const DateTime& now) const {
+    std::vector<Dose> r;
+    for (const Profile& p : profiles_) {
+        for (const Dose& d : dosesOn(p.id, now.date)) {
+            if (d.asNeeded) continue;
+            long long t = d.planned().stamp(), n = now.stamp();
+            bool pending = d.status == DoseStatus::Pending && t <= n && n < t + settings_.autoSkipMinutes;
+            bool snoozed = d.status == DoseStatus::Snoozed && d.snoozeUntil.stamp() <= n;
+            if (pending || snoozed) r.push_back(d);
+        }
+    }
+    return r;
+}
+
 std::vector<Dose> PillRepository::missedSince(const DateTime& from, const DateTime& now) const {
     std::vector<Dose> r;
     for (const Profile& p : profiles_) {

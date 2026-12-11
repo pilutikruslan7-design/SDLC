@@ -171,6 +171,7 @@ bool FileStorage::save(const PillRepository& repo) const {
     st += join({L"autostart", s.autostart ? L"1" : L"0"});
     st += join({L"largeFont", s.largeFont ? L"1" : L"0"});
     st += join({L"currentProfile", std::to_wstring(s.currentProfile)});
+    st += join({L"lastSeen", std::to_wstring(s.lastSeen)});
 
     return writeFile(L"profiles.csv", p) && writeFile(L"medicines.csv", m) &&
            writeFile(L"courses.csv", c) && writeFile(L"marks.csv", k) && writeFile(L"settings.csv", st);
@@ -234,6 +235,7 @@ bool FileStorage::load(PillRepository& repo) const {
             else if (f[0] == L"autostart") settings.autostart = f[1] == L"1";
             else if (f[0] == L"largeFont") settings.largeFont = f[1] == L"1";
             else if (f[0] == L"currentProfile") settings.currentProfile = toInt(f[1], 1);
+            else if (f[0] == L"lastSeen") settings.lastSeen = _wtoi64(f[1].c_str());
         }
     }
     repo.replaceAll(profiles, meds, courses, marks, settings);

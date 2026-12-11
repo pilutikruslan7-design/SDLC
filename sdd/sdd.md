@@ -1,6 +1,6 @@
 ---
-версия: 0.5
-дата: 2026-12-04
+версия: 0.6
+дата: 2026-12-11
 автор: Пилютик Р.А., гр. 434701
 ---
 
@@ -12,6 +12,7 @@
 |---|---|---|---|
 | 0.4 | 20.11.2026 | Пилютик Р.А. | Первая версия SDD: системные требования F-01–F-14, проектные представления, решения ADR-0001–ADR-0005, план итераций v3 |
 | 0.5 | 04.12.2026 | Пилютик Р.А. | Модели динамического поведения: прецеденты, активность, состояния, последовательность (представления 006–009), ADR-0006; итерации И1–И2 реализованы |
+| 0.6 | 11.12.2026 | Пилютик Р.А. | Статическая структура: диаграммы классов, компонентов, развёртывания (представления 010–013), ADR-0007; итерация И3 реализована (трей, автозапуск, профили, крупный шрифт) |
 
 ---
 
@@ -72,6 +73,9 @@ PillTrack — однопользовательское приложение дл
 | Активность | Как выполняется процесс напоминания | 007-activity |
 | Динамика состояний | Как меняется состояние дозы | 008-dose-states |
 | Взаимодействие | Какие объекты обмениваются сообщениями | 009-sequence |
+| Логическая структура | Какие классы есть и как они связаны | 010-class-model, 011-class-ui |
+| Компоненты | Из каких единиц сборки состоит программа | 012-components |
+| Физическое размещение | Где выполняется программа и хранятся данные | 013-deployment |
 
 ---
 
@@ -210,6 +214,42 @@ PillTrack — однопользовательское приложение дл
 
 ![Последовательность](diagrams/sequence-reminder.png)
 
+### 010-class-model
+
+- **Title**: Классы логики и данных
+- **Viewpoint**: Логическая структура
+- **Representation**: рисунок `diagrams/class-model.png`. `PillRepository` — активная модель: хранит профили, препараты, курсы, отметки и настройки (композиция), уведомляет слушателей `IPillListener`, использует правила «utility» `Scheduler`, `DoseRules`, `StockRules`. `FileStorage` загружает и сохраняет репозиторий в CSV.
+- **More Information**: ADR-0002, ADR-0003, ADR-0007; REQ-FUNC-001…013, REQ-FUNC-018.
+
+![Классы логики](diagrams/class-model.png)
+
+### 011-class-ui
+
+- **Title**: Классы окон
+- **Viewpoint**: Логическая структура
+- **Representation**: рисунок `diagrams/class-ui.png`. Диалоги `CourseDialog`, `PauseDialog`, `IntakeDialog`, `ReminderDialog`, `ProfilesDialog`, `RefillDialog` наследуют `ModalDialog`. `MainWindow` реализует `IPillListener`, содержит `TrayIcon`, использует `Autostart`, ссылается на `PillRepository` и `FileStorage`.
+- **More Information**: ADR-0001, ADR-0004, ADR-0007; REQ-FUNC-005, REQ-FUNC-017, REQ-FUNC-021, REQ-FUNC-024.
+
+![Классы окон](diagrams/class-ui.png)
+
+### 012-components
+
+- **Title**: Компоненты программы
+- **Viewpoint**: Компоненты
+- **Representation**: рисунок `diagrams/component.png`. `PillTrack.exe` включает пакеты «Представление и контроллер», «Платформа» и статическую библиотеку `pillcore`. Интерфейс `IPillListener` предоставляет `MainWindow` и требует `PillRepository`. Тесты `pill_tests` используют только `pillcore`.
+- **More Information**: ADR-0003, ADR-0007; REQ-MAINT-001, REQ-BUILD-001.
+
+![Компоненты](diagrams/component.png)
+
+### 013-deployment
+
+- **Title**: Развёртывание
+- **Viewpoint**: Физическое размещение
+- **Representation**: рисунок `diagrams/deployment.png`. Программа выполняется на домашнем компьютере пациента под Windows 10/11, данные хранятся в `%LOCALAPPDATA%\PillTrack`, автозапуск — в ключе `HKCU\...\Run`. Исполняемый файл собирается на компьютере разработчика и публикуется в репозитории GitHub.
+- **More Information**: ADR-0001, ADR-0002, ADR-0004, ADR-0007; REQ-INST-001, REQ-FUNC-021.
+
+![Развёртывание](diagrams/deployment.png)
+
 ---
 
 ## 4. Решения {#4-decisions}
@@ -222,6 +262,7 @@ PillTrack — однопользовательское приложение дл
 | ADR-0004 | Отдельный модуль платформы для трея и автозапуска | accepted | `adr/0004-platform-module.md` |
 | ADR-0005 | Отчёт для врача в HTML с печатью в PDF средствами Windows | accepted | `adr/0005-html-report.md` |
 | ADR-0006 | Моделирование динамического поведения диаграммами UML, построенными скриптами | accepted | `adr/0006-dynamic-uml-models.md` |
+| ADR-0007 | Моделирование статической структуры: классы, компоненты, развёртывание | accepted | `adr/0007-static-uml-models.md` |
 
 ---
 
@@ -235,7 +276,7 @@ PillTrack — однопользовательское приложение дл
 | Schedule | F-03, F-04, F-05 |
 | FileStorage | F-02, F-10 |
 | MainWindow, Dialogs | F-01, F-03, F-04, F-05, F-09, F-14 |
-| Platform | F-04 |
+| Platform | F-04, F-14 |
 | Statistics, Reports | F-06, F-07, F-13 |
 
 ### 5.2 Изменения относительно SRS 0.3

@@ -2,6 +2,7 @@
 #pragma once
 
 #include "Models.h"
+#include "PillRepository.h"
 #include "Theme.h"
 
 #include <vector>
@@ -68,4 +69,61 @@ private:
     DateTime when_;
     int courseId_ = 0, amount_ = 4;
     HWND list_ = nullptr, qty_ = nullptr, time_ = nullptr;
+};
+
+// Окно напоминания о приёме (REQ-FUNC-005…008; рисунок 6 SRS). Дозы одного профиля
+// с одинаковым плановым временем показываются в одном окне списком.
+class ReminderDialog : public ModalDialog {
+public:
+    enum class Result { Taken, Snooze, Skip, Later };
+    ReminderDialog(std::vector<Dose> doses, const std::wstring& profileName, int autoSkipMinutes)
+        : doses_(std::move(doses)), profile_(profileName), autoSkip_(autoSkipMinutes) {}
+    Result show(HWND owner);
+    int snoozeMinutes() const { return snooze_; }
+
+protected:
+    void onCreate() override;
+    void onCommand(int id, int code) override;
+
+private:
+    std::vector<Dose> doses_;
+    std::wstring profile_;
+    int autoSkip_;
+    Result result_ = Result::Later;
+    int snooze_ = 10;
+    HWND snoozeBox_ = nullptr;
+};
+
+// Управление профилями: добавление, переименование, удаление (REQ-FUNC-018).
+class ProfilesDialog : public ModalDialog {
+public:
+    explicit ProfilesDialog(PillRepository& repo) : repo_(repo) {}
+    void show(HWND owner);
+
+protected:
+    void onCreate() override;
+    void onCommand(int id, int code) override;
+
+private:
+    void refresh();
+    int selectedId() const;
+    PillRepository& repo_;
+    HWND list_ = nullptr, name_ = nullptr, count_ = nullptr;
+};
+
+// Пополнение запаса препарата (REQ-FUNC-011).
+class RefillDialog : public ModalDialog {
+public:
+    explicit RefillDialog(const Medicine& m) : m_(m) {}
+    bool show(HWND owner);
+    int quarters() const { return quarters_; }
+
+protected:
+    void onCreate() override;
+    void onCommand(int id, int code) override;
+
+private:
+    Medicine m_;
+    int quarters_ = 0;
+    HWND qty_ = nullptr;
 };

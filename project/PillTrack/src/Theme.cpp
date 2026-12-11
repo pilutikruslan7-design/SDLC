@@ -235,16 +235,19 @@ bool ModalDialog::run(HWND owner, const wchar_t* title, int width, int height) {
     DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU;
     AdjustWindowRect(&wr, style, FALSE);
     int w = wr.right - wr.left, h = wr.bottom - wr.top;
+    bool ownerHidden = !IsWindowVisible(owner) || IsIconic(owner);
+    if (ownerHidden) SystemParametersInfoW(SPI_GETWORKAREA, 0, &ownerRect, 0);   // окно в трее: по центру экрана
     int x = ownerRect.left + ((ownerRect.right - ownerRect.left) - w) / 2;
     int y = ownerRect.top + ((ownerRect.bottom - ownerRect.top) - h) / 2;
     if (y < 0) y = 0;
 
     done_ = false;
     accepted_ = false;
-    CreateWindowExW(WS_EX_DLGMODALFRAME, L"PillTrackDialog", title, style, x, y, w, h, owner,
+    CreateWindowExW(WS_EX_DLGMODALFRAME | (ownerHidden ? WS_EX_TOPMOST : 0), L"PillTrackDialog", title, style, x, y, w, h, owner,
                     nullptr, inst, this);
     EnableWindow(owner, FALSE);
     ShowWindow(hwnd_, SW_SHOW);
+    SetForegroundWindow(hwnd_);
 
     MSG msg;
     while (!done_ && GetMessageW(&msg, nullptr, 0, 0)) {
@@ -254,7 +257,7 @@ bool ModalDialog::run(HWND owner, const wchar_t* title, int width, int height) {
         }
     }
     EnableWindow(owner, TRUE);
-    SetForegroundWindow(owner);
+    if (!ownerHidden) SetForegroundWindow(owner);
     DestroyWindow(hwnd_);
     hwnd_ = nullptr;
     return accepted_;

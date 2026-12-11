@@ -138,6 +138,20 @@ static void testRepository() {
     CHECK(repo.snooze(amox, today, 20 * 60, 30, DateTime{today, 20 * 60}));
     CHECK(!repo.snooze(amox, today, 20 * 60, 15, DateTime{today, 20 * 60}));
 
+    auto due = repo.dueDoses(DateTime{today, 20 * 60 + 5});
+    bool hasMetformin = false, hasAmoxSnoozed = false;
+    for (const Dose& d : due) {
+        if (d.course->id == 1 && d.plannedMinutes == 20 * 60) hasMetformin = true;
+        if (d.course->id == amox && d.plannedMinutes == 20 * 60) hasAmoxSnoozed = true;
+    }
+    CHECK(hasMetformin && !hasAmoxSnoozed);                     // отложенная доза ждёт 20:30
+    bool amoxDue = false;
+    for (const Dose& d : repo.dueDoses(DateTime{today, 20 * 60 + 30}))
+        if (d.course->id == amox && d.plannedMinutes == 20 * 60) amoxDue = true;
+    CHECK(amoxDue);
+    int wt = 0, wp = 0;
+    repo.adherence(1, today, today, DateTime{today, 8 * 60 + 30}, wt, wp);
+    CHECK(wp >= 2 && wt == 2);                                   // в 08:30 принято 2 дозы из 08:00
     int skipped = repo.applyAutoSkip(DateTime{today, 23 * 59});
     CHECK(skipped >= 1);
 

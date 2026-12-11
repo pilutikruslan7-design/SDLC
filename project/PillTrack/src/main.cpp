@@ -26,8 +26,12 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
     std::wstring dir = FileStorage::defaultDir();
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
-    for (int i = 1; i + 1 < argc; ++i)
-        if (std::wstring(argv[i]) == L"--data") dir = argv[i + 1];
+    bool startInTray = false;
+    for (int i = 1; i < argc; ++i) {
+        std::wstring a = argv[i];
+        if (a == L"--data" && i + 1 < argc) dir = argv[++i];
+        else if (a == L"--tray") startInTray = true;   // запуск из автозагрузки Windows
+    }
     LocalFree(argv);
 
     FileStorage storage(dir);
@@ -39,9 +43,11 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int show) {
 
     Theme::init(loaded && repo.settings().largeFont ? 1.25 : 1.0);
     MainWindow window(repo, storage);
-    if (!window.create(inst, show)) return 1;
+    long long lastSeen = repo.settings().lastSeen;
+    if (!window.create(inst, show, startInTray)) return 1;
     if (!loaded) FileStorage::fillDemo(repo, MainWindow::now().date);   // оповещение сохранит файлы
     repo.applyAutoSkip(MainWindow::now());
+    if (loaded) window.showMissedOnStart(DateTime::fromStamp(lastSeen));
     window.onDataChanged();
 
     MSG msg;

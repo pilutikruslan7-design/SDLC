@@ -32,6 +32,6 @@ build/pill_tests.exe
 
 | Каталог | Содержимое |
 |---|---|
-| include, src | Модули: DateTime, Models, Schedule, PillRepository, FileStorage (логика), Theme, Dialogs, MainWindow (окна) |
+| include, src | Модули: DateTime, Models, Schedule, PillRepository, FileStorage (логика, библиотека pillcore), Theme, Dialogs, MainWindow (окна), Platform (трей и автозапуск) |
 | res | Значок, манифест, ресурсы версии |
 | tests | Модульные тесты логики |
